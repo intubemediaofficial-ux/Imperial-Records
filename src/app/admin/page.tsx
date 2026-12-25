@@ -393,7 +393,11 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
     setSaving(true);
     const res = await fetch("/api/admin/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
     setSaving(false);
-    if (res.ok) { setDirty(false); setSaved(true); } else alert("Save failed. Please login again.");
+    if (!res.ok) return alert("Save failed. Please login again.");
+    const saved = ((await res.json()) as { content: SiteContent }).content;
+    setContentState((c) => (c === content ? saved : c));
+    setDirty(false);
+    setSaved(true);
   };
 
   const stats = useMemo(() => [
