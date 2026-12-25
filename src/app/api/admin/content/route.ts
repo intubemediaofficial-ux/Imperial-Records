@@ -1,3 +1,4 @@
+import { forbiddenOrigin, verifySameOrigin } from "@/lib/security";
 import { revalidatePath } from "next/cache";
 import { getSession, unauthorized } from "@/lib/auth";
 import { getContent, saveContent } from "@/lib/store";
@@ -9,6 +10,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  if (!verifySameOrigin(request)) return forbiddenOrigin();
   if (!(await getSession())) return unauthorized();
   const body = (await request.json().catch(() => null)) as SiteContent | null;
   if (!body || typeof body !== "object" || !body.settings || !Array.isArray(body.releases) || !Array.isArray(body.categories)) {

@@ -1,7 +1,9 @@
+import { forbiddenOrigin, verifySameOrigin } from "@/lib/security";
 import { getSession, unauthorized } from "@/lib/auth";
 import { checkAdmin, setAdminPassword } from "@/lib/store";
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) return forbiddenOrigin();
   const session = await getSession();
   if (!session) return unauthorized();
   const { current = "", next = "" } = (await request.json().catch(() => ({}))) as { current?: string; next?: string };

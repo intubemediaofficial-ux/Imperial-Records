@@ -142,3 +142,12 @@ export async function setAdminPassword(password: string) {
   const salt = crypto.randomBytes(16).toString("hex");
   await writeJson(ADMIN_FILE, { ...rec, salt, hash: hashPassword(password, salt) });
 }
+
+export async function getSessionVersion(): Promise<string> {
+  const admin = await ensureAdmin();
+  if (!admin.sessionVersion) {
+    admin.sessionVersion = crypto.randomBytes(12).toString("hex");
+    await writeJson(ADMIN_FILE, admin);
+  }
+  return admin.sessionVersion;
+}
