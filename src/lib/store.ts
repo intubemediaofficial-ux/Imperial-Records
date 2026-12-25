@@ -111,7 +111,7 @@ export function deleteEnquiry(id: string) {
   });
 }
 
-type AdminRecord = { email: string; salt: string; hash: string };
+type AdminRecord = { email: string; salt: string; hash: string; sessionVersion?: string };
 
 function hashPassword(password: string, salt: string) {
   return crypto.scryptSync(password, salt, 64).toString("hex");
@@ -140,5 +140,14 @@ export async function checkAdmin(email: string, password: string) {
 export async function setAdminPassword(password: string) {
   const rec = await getAdminRecord();
   const salt = crypto.randomBytes(16).toString("hex");
-  await writeJson(ADMIN_FILE, { ...rec, salt, hash: hashPassword(password, salt) });
+  await writeJson(ADMIN_FILE, { ...rec, salt, hash: hashPassword(password, salt), sessionVersion: crypto.randomBytes(12).toString("hex") });
+}
+
+export async function getSessionVersion(): Promise<string> {
+  const admin = await getAdminRecord();
+  if (!admin.sessionVersion) {
+    admin.sessionVersion = crypto.randomBytes(12).toString("hex");
+    await writeJson(ADMIN_FILE, admin);
+  }
+  return admin.sessionVersion;
 }

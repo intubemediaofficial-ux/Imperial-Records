@@ -1,3 +1,4 @@
+import { forbiddenOrigin, verifySameOrigin } from "@/lib/security";
 import { getSession, unauthorized } from "@/lib/auth";
 import { deleteEnquiry, listEnquiries, updateEnquiry, type EnquiryStatus } from "@/lib/store";
 
@@ -9,6 +10,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  if (!verifySameOrigin(request)) return forbiddenOrigin();
   if (!(await getSession())) return unauthorized();
   const { id, status, note } = (await request.json().catch(() => ({}))) as { id?: string; status?: EnquiryStatus; note?: string };
   if (!id) return Response.json({ error: "Missing id" }, { status: 400 });
@@ -21,6 +23,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!verifySameOrigin(request)) return forbiddenOrigin();
   if (!(await getSession())) return unauthorized();
   const id = new URL(request.url).searchParams.get("id");
   if (!id || !(await deleteEnquiry(id))) return Response.json({ error: "Not found" }, { status: 404 });
