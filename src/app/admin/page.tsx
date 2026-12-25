@@ -216,11 +216,15 @@ function Enquiries({ items, setItems }: { items: Enquiry[]; setItems: (v: Enquir
     const res = await fetch(`/api/admin/enquiries?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) setItems(items.filter((e) => e.id !== id));
   };
+  const csvCell = (v: unknown) => {
+    const s = String(v ?? "");
+    return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+  };
   const exportCsv = () => {
     const cols: (keyof Enquiry)[] = ["createdAt", "status", "name", "phone", "email", "city", "subject", "link", "message", "note"];
-    const csv = [cols.join(","), ...shown.map((e) => cols.map((c) => `"${String(e[c] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const csv = [cols.join(","), ...shown.map((e) => cols.map((c) => csvCell(e[c])).join(","))].join("\n");
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
     a.download = `imperial-records-enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };

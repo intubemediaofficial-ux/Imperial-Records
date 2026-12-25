@@ -116,3 +116,39 @@ export function detectImageType(buf: Buffer): { mime: string; ext: string } | nu
 export function randomToken(bytes = 16): string {
   return crypto.randomBytes(bytes).toString("hex");
 }
+
+export async function readJsonLimited<T = Record<string, unknown>>(
+  request: Request,
+  maxBytes: number,
+): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
+  const cl = Number(request.headers.get("content-length") || 0);
+  if (cl > maxBytes) {
+    return { ok: false, response: Response.json({ error: "Payload too large" }, { status: 413 }) };
+  }
+  let text = "";
+  if (request.body) {
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, response: Response.json({ error: "Payload too large" }, { status: 413 }) };
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    } catch {
+      return { ok: false, response: Response.json({ error: "Invalid request body" }, { status: 400 }) };
+    }
+  }
+  try {
+    return { ok: true, data: JSON.parse(text) as T };
+  } catch {
+    return { ok: false, response: Response.json({ error: "Invalid JSON" }, { status: 400 }) };
+  }
+}
