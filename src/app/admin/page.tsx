@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, Briefcase, Building2, Check, Download, ExternalLink, FolderTree, Home, Image as ImageIcon, Inbox,
   KeyRound, Loader2, LogOut, Mail, Menu, Music2, Phone, Plus, Save, Share2, Trash2, Type, Upload, Users, X,
@@ -298,7 +298,8 @@ function PasswordForm() {
 
 function QuickAddRelease({ categories, artists, onAdd }: { categories: { value: string; label: string }[]; artists: string[]; onAdd: (r: Release) => void }) {
   const [url, setUrl] = useState("");
-  const [category, setCategory] = useState(categories[0]?.value || "");
+  const [pickedCategory, setCategory] = useState(categories[0]?.value || "");
+  const category = categories.some((c) => c.value === pickedCategory) ? pickedCategory : categories[0]?.value || "";
   const [artist, setArtist] = useState(artists[0] || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -367,9 +368,10 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
   const [tab, setTab] = useState<Tab>("dashboard");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const edits = useRef(0);
   const [saved, setSaved] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [releaseFilter, setReleaseFilter] = useState("all");
+  const [pickedFilter, setReleaseFilter] = useState("all");
 
   useEffect(() => {
     fetch("/api/admin/content").then((r) => r.json()).then(setContentState);
@@ -384,6 +386,7 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
 
   const set = useCallback(<K extends keyof SiteContent>(key: K, value: SiteContent[K]) => {
     setContentState((c) => (c ? { ...c, [key]: value } : c));
+    edits.current += 1;
     setDirty(true);
     setSaved(false);
   }, []);
@@ -391,11 +394,13 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
   const save = async () => {
     if (!content) return;
     setSaving(true);
+    const sentAt = edits.current;
     const res = await fetch("/api/admin/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(content) });
     setSaving(false);
     if (!res.ok) return alert("Save failed. Please login again.");
     const saved = ((await res.json()) as { content: SiteContent }).content;
-    setContentState((c) => (c === content ? saved : c));
+    if (edits.current !== sentAt) return;
+    setContentState(saved);
     setDirty(false);
     setSaved(true);
   };
@@ -412,6 +417,7 @@ function Dashboard({ email, onLogout }: { email: string; onLogout: () => void })
   if (!content) return <div className="flex min-h-screen items-center justify-center bg-[#031413]"><Loader2 className="animate-spin text-[#d9b45a]" size={32} /></div>;
 
   const catSlugs = content.categories.map((c) => c.slug);
+  const releaseFilter = catSlugs.includes(pickedFilter) ? pickedFilter : "all";
   const catOptions = content.categories.map((c) => ({ value: c.slug, label: c.name }));
   const artistNames = content.artists.map((a) => a.name);
   const releaseFields: Field[] = [
